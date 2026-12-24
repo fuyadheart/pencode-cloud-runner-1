@@ -1,0 +1,139 @@
+name: Pencode Cache Warmup
+
+on:
+  push:
+    branches: [ "main" ]
+    paths: [ ".github/workflows/warmup-cache.yml" ]
+  workflow_dispatch:
+
+jobs:
+  warmup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle Wrapper & Shared Cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+          gradle-home-cache-cleanup: true
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Cache Shared Kotlin Wasm Tooling
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.konan
+            ~/.cache/kotlin
+          key: ${{ runner.os }}-cmp-wasm-1.9.22-v2
+          restore-keys: |
+            ${{ runner.os }}-cmp-wasm-1.9.22-
+            ${{ runner.os }}-cmp-wasm-
+
+      - name: Warm Gradle, Android & Compose Wasm Caches
+        run: |
+          # pencode-warmup-v2
+          mkdir -p /tmp/_warm_android/app/src/main/java/com/warm /tmp/_warm_wasm/composeApp/src/wasmJsMain/kotlin
+          cat << 'EOF' > /tmp/_warm_android/settings.gradle.kts
+          pluginManagement {
+            repositories {
+              maven("https://maven-central.storage-download.googleapis.com/maven2")
+              google()
+              mavenCentral()
+              gradlePluginPortal()
+            }
+          }
+          dependencyResolutionManagement {
+            repositories {
+              maven("https://maven-central.storage-download.googleapis.com/maven2")
+              google()
+              mavenCentral()
+            }
+          }
+          include(":app")
+          EOF
+          cat << 'EOF' > /tmp/_warm_android/build.gradle.kts
+          plugins {
+            id("com.android.application") version "8.2.2" apply false
+            id("org.jetbrains.kotlin.android") version "1.9.22" apply false
+          }
+          EOF
+          cat << 'EOF' > /tmp/_warm_android/app/build.gradle.kts
+          plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+          android { namespace = "com.warm"; compileSdk = 34; defaultConfig { minSdk = 24; targetSdk = 34 } }
+          EOF
+          gradle -p /tmp/_warm_android :app:preBuild --no-daemon || gradle -p /tmp/_warm_android help --no-daemon || true
+          cat << 'EOF' > /tmp/_warm_wasm/settings.gradle.kts
+          pluginManagement {
+            repositories {
+              maven("https://maven-central.storage-download.googleapis.com/maven2")
+              google()
+              mavenCentral()
+              gradlePluginPortal()
+            }
+          }
+          dependencyResolutionManagement {
+            repositories {
+              maven("https://maven-central.storage-download.googleapis.com/maven2")
+              google()
+              mavenCentral()
+            }
+          }
+          include(":composeApp")
+          EOF
+          cat << 'EOF' > /tmp/_warm_wasm/build.gradle.kts
+          plugins {
+            kotlin("multiplatform") version "1.9.22" apply false
+            id("org.jetbrains.compose") version "1.6.1" apply false
+          }
+          EOF
+          cat << 'EOF' > /tmp/_warm_wasm/composeApp/build.gradle.kts
+          plugins {
+            kotlin("multiplatform")
+            id("org.jetbrains.compose")
+          }
+          kotlin {
+            @OptIn(org.jetbrains.kotlin.gradle.targets.js.dsl.ExperimentalWasmDsl::class)
+            wasmJs {
+              moduleName = "composeApp"
+              browser {
+                commonWebpackConfig {
+                  outputFileName = "composeApp.js"
+                }
+              }
+              binaries.executable()
+            }
+            sourceSets {
+              val wasmJsMain by getting {
+                dependencies {
+                  implementation(compose.runtime)
+                  implementation(compose.foundation)
+                  implementation(compose.material3)
+                  implementation(compose.ui)
+                  implementation(compose.materialIconsExtended)
+                }
+              }
+            }
+          }
+          EOF
+          cat << 'EOF' > /tmp/_warm_wasm/composeApp/src/wasmJsMain/kotlin/Main.kt
+          @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+          import androidx.compose.material3.Text
+          import androidx.compose.ui.window.CanvasBasedWindow
+          fun main() {
+              CanvasBasedWindow(canvasElementId = "ComposeTarget", title = "Warmup") {
+                  Text("OK")
+              }
+          }
+          EOF
+          gradle -p /tmp/_warm_wasm :composeApp:wasmJsBrowserDistribution --no-daemon || gradle -p /tmp/_warm_wasm help --no-daemon || true
+          rm -rf /tmp/_warm_android /tmp/_warm_wasm
