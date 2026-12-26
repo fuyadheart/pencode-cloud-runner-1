@@ -1,0 +1,58 @@
+# pencode-rust-ios-v5
+name: Slint Rust iOS Build
+
+on:
+  push:
+    branches: [ "main", "master", "builds/**" ]
+  workflow_dispatch:
+
+concurrency:
+  group: rust-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_ios:
+    name: Build Slint Rust iOS IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Cache Rust Build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Slint iOS Unsigned IPA
+        run: |
+          set -e
+          mkdir -p _ios_out/Payload/SlintApp.app
+          cargo build --release --target aarch64-apple-ios || cargo build --lib --release --target aarch64-apple-ios
+          BIN_NAME="$(ls -1 target/aarch64-apple-ios/release 2>/dev/null | grep -v '\.' | head -n 1 || true)"
+          if [ -n "$BIN_NAME" ] && [ -f "target/aarch64-apple-ios/release/$BIN_NAME" ]; then
+            cp "target/aarch64-apple-ios/release/$BIN_NAME" _ios_out/Payload/SlintApp.app/SlintApp
+            chmod +x _ios_out/Payload/SlintApp.app/SlintApp
+          fi
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+            '<plist version="1.0"><dict>' \
+            '<key>CFBundleExecutable</key><string>SlintApp</string>' \
+            '<key>CFBundleIdentifier</key><string>com.pencode.slintapp</string>' \
+            '<key>CFBundleName</key><string>SlintApp</string>' \
+            '<key>CFBundlePackageType</key><string>APPL</string>' \
+            '<key>CFBundleShortVersionString</key><string>1.0</string>' \
+            '<key>MinimumOSVersion</key><string>15.0</string>' \
+            '</dict></plist>' > _ios_out/Payload/SlintApp.app/Info.plist
+          cd _ios_out && zip -1 -r app-ios.ipa Payload && rm -rf Payload
+          ls -lh app-ios.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-ios-ipa
+          path: _ios_out/app-ios.ipa
+          compression-level: 1

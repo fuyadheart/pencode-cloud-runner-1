@@ -1,0 +1,86 @@
+import { Button, VerticalBox } from "std-widgets.slint";
+
+export component AppWindow inherits Window {
+    title: "New Chat";
+    preferred-width: 440px;
+    preferred-height: 640px;
+    background: #0d1117;
+
+    in-out property <int> counter: 0;
+    in-out property <string> status-text: "Ready in Slint + Rust";
+    callback increment();
+
+    VerticalBox {
+        padding: 24px;
+        spacing: 16px;
+        alignment: center;
+
+        Rectangle {
+            border-radius: 16px;
+            background: #161b22;
+            border-width: 1px;
+            border-color: #30363d;
+
+            VerticalBox {
+                padding: 24px;
+                spacing: 14px;
+
+                Rectangle {
+                    height: 28px;
+                    width: 190px;
+                    border-radius: 14px;
+                    background: #dea58424;
+                    border-width: 1px;
+                    border-color: #dea58459;
+
+                    Text {
+                        text: "Slint • Rust • All";
+                        color: #dea584;
+                        font-size: 12px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: "New Chat";
+                    color: #f0f6fc;
+                    font-size: 24px;
+                    font-weight: 700;
+                }
+
+                Text {
+                    text: "Native cross-platform Slint UI compiled with Rust and cached via mitts + rust-cache.";
+                    color: #8b949e;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+
+                Rectangle {
+                    height: 48px;
+                    border-radius: 10px;
+                    background: #0d1117;
+                    border-width: 1px;
+                    border-color: #21262d;
+
+                    Text {
+                        text: root.status-text;
+                        color: #58a6ff;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        horizontal-alignment: center;
+                    }
+                }
+
+                Button {
+                    text: "Tap Count (" + root.counter + ")";
+                    primary: true;
+                    clicked => {
+                        root.increment();
+                    }
+                }
+            }
+        }
+    }
+}

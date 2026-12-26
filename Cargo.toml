@@ -1,0 +1,34 @@
+[package]
+name = "new_chat"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "new_chat"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "new_chat"
+path = "src/main.rs"
+
+[dependencies]
+slint = "1.19"
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "1.19", features = ["backend-android-activity-06"] }
+android-activity = { version = "0.6", features = ["native-activity"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+
+[build-dependencies]
+slint-build = "1.19"
+
+[package.metadata.android]
+package = "com.pencode.new.chat"
+build_targets = ["aarch64-linux-android"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
