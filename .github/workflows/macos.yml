@@ -1,0 +1,46 @@
+# pencode-rust-macos-v4
+name: Slint Rust macOS Build
+
+on:
+  push:
+    branches: [ "main", "master", "builds/**" ]
+  workflow_dispatch:
+
+concurrency:
+  group: rust-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_macos:
+    name: Build Slint Rust macOS App
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust Build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Slint macOS Release
+        run: |
+          set -e
+          mkdir -p _macos_out/stage
+          cargo build --release
+          if [ -d "target/release" ]; then
+            find target/release -maxdepth 1 -type f -perm +111 ! -name "*.dylib" ! -name "*.d" -exec cp {} _macos_out/stage/ \;
+          fi
+          if [ -z "$(ls -A _macos_out/stage 2>/dev/null)" ]; then
+            echo "ERROR: No macOS binary produced in target/release" && exit 1
+          fi
+          cd _macos_out/stage && zip -1 -r ../app-macos.zip .
+          ls -lh ..
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-macos
+          path: _macos_out/app-macos.zip
+          compression-level: 1

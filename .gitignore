@@ -1,0 +1,8 @@
+/target
+/pkg
+/web-dist
+/_web_dist
+/outputs
+*.apk
+*.ipa
+*.exe
