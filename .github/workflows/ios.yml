@@ -1,0 +1,54 @@
+# pencode-flutter-ios-v1
+name: Flutter iOS Build
+
+on:
+  push:
+    branches: [ "main", "master", "builds/**" ]
+  workflow_dispatch:
+
+concurrency:
+  group: flutter-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ACTIONS_AUDIT_NODE_VERSION: 'false'
+
+jobs:
+  build_ios:
+    name: Build Flutter iOS IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Cache Pub Packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock', '**/pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-flutter-pub-
+
+      - name: Build Unsigned iOS IPA
+        run: |
+          set -e
+          if [ ! -d "ios" ]; then flutter create --platforms=ios .; fi
+          flutter pub get
+          flutter build ios --release --no-codesign
+          mkdir -p _ios_out/Payload
+          cp -r build/ios/iphoneos/Runner.app _ios_out/Payload/
+          cd _ios_out && zip -1 -r app-ios.ipa Payload && rm -rf Payload
+          ls -lh app-ios.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-ios-ipa
+          path: _ios_out/app-ios.ipa
+          compression-level: 1
